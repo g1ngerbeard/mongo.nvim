@@ -1,0 +1,135 @@
+*mongo.txt*  MongoDB (mongosh) playground & completion for Neovim
+
+==============================================================================
+CONTENTS                                                      *mongo.nvim*
+
+  1. Introduction ..................................... |mongo-introduction|
+  2. Requirements ..................................... |mongo-requirements|
+  3. Environment File ................................... |mongo-env-file|
+  4. Commands ........................................... |mongo-commands|
+  5. Keymaps ............................................. |mongo-keymaps|
+  6. Configuration ........................................ |mongo-config|
+  7. Completion & Hover ............................... |mongo-completion|
+  8. Health Check ......................................... |mongo-health|
+
+==============================================================================
+1. INTRODUCTION                                       *mongo-introduction*
+
+`mongo.nvim` turns `*.mongodb.js` buffers into an interactive MongoDB
+playground backed by `mongosh`. It supports multiple environments per
+workspace, 1Password CLI (`op`) secret placeholders, EJSON pretty-printing,
+live database collection hints, and context-aware `blink.cmp` completion and
+hover documentation.
+
+==============================================================================
+2. REQUIREMENTS                                       *mongo-requirements*
+
+- Neovim >= 0.10
+- `mongosh` in `PATH`
+- Optional: `op` (1Password CLI) for `${op://vault/item/field}` placeholders
+- Optional: `saghen/blink.cmp` for autocomplete
+
+==============================================================================
+3. ENVIRONMENT FILE                                       *mongo-env-file*
+
+Place a `.mongo-envs.json` file at the root of your workspace mapping
+environment names to MongoDB connection URIs:
+>json
+  {
+    "local": "mongodb://localhost:27017/mydb",
+    "staging": "mongodb+srv://user:${op://vault/item/password}@host/mydb"
+  }
+<
+`mongo.nvim` searches upward from the current buffer's directory (or `cwd`)
+to find `.mongo-envs.json`. `mongosh` is executed with `cwd` set to the
+directory containing `.mongo-envs.json` so `load("...")` paths resolve from
+the workspace root.
+
+==============================================================================
+4. COMMANDS                                               *mongo-commands*
+
+                                                               *:MongoRun*
+:[range]MongoRun[!]     Run the current buffer (or [range] lines) in `mongosh`
+                        against the selected environment. With `!`, cached
+                        1Password secrets are refreshed before connecting.
+
+                                                               *:MongoEnv*
+:MongoEnv [name]        Select the active MongoDB environment for the current
+                        workspace. Without [name], opens a `vim.ui.select`
+                        picker. Switching environments prefetches collection
+                        names in the background.
+
+                                                       *:MongoCollections*
+:MongoCollections[!]    Open a picker listing collections and views in the
+                        active database. Selecting an item inserts
+                        `db.<name>` (or `db.getCollection("<name>")`). With
+                        `!`, forces a fresh fetch from the database.
+
+==============================================================================
+5. KEYMAPS                                                 *mongo-keymaps*
+
+Default buffer-local keymaps attached to `*.mongodb.js` buffers:
+
+  `<leader>mr` (n, x)   Run buffer or visual selection (`:MongoRun`)
+  `<leader>me` (n)      Switch environment (`:MongoEnv`)
+  `<leader>mc` (n)      List/insert collections (`:MongoCollections`)
+  `K`          (n)      Hover documentation for MongoDB symbols & collections
+
+==============================================================================
+6. CONFIGURATION                                            *mongo-config*
+
+Call `require("mongo").setup(opts)` to customize defaults:
+>lua
+  require("mongo").setup({
+    env_file = ".mongo-envs.json",
+    pattern = "*.mongodb.js",
+    mongosh_cmd = "mongosh",
+    op_cmd = "op",
+    confirm_prod = true,
+    prod_pattern = "prod",
+    collections_ttl_ms = 5 * 60 * 1000,
+    failure_backoff_ms = 30 * 1000,
+    fetch_timeout_ms = 15 * 1000,
+    completion_fallback_timeout_ms = 2500,
+    result_split = "botright",
+    keymaps = {
+      run = "<leader>mr",
+      env = "<leader>me",
+      collections = "<leader>mc",
+      hover = "K",
+    },
+  })
+<
+Set `keymaps = false` to disable all default keymaps, or set an individual
+entry (e.g. `hover = false`) to disable just that mapping.
+
+==============================================================================
+7. COMPLETION & HOVER                                   *mongo-completion*
+
+Register `mongo.completion` as a `blink.cmp` provider:
+>lua
+  providers = {
+    mongo = {
+      name = "MongoDB",
+      module = "mongo.completion",
+      score_offset = 100,
+      async = true,
+      timeout_ms = 5000,
+      enabled = function()
+        return require("mongo").is_mongo_buf(0)
+      end,
+    },
+  }
+<
+Collection names are suggested after `db.`, `db.getSiblingDB("...").`, inside
+`db.getCollection("...")` / `db["..."]`, `createView(...)`, and aggregation
+keys (`from`, `coll`, `into`, `$out`). Preceding `use("...")`, `use <db>`,
+and `db = db.getSiblingDB("...")` statements are respected automatically.
+
+==============================================================================
+8. HEALTH CHECK                                             *mongo-health*
+
+Run `:checkhealth mongo` to verify Neovim version, `mongosh`, `op`,
+`blink.cmp`, and workspace `.mongo-envs.json` discovery.
+
+vim:tw=78:ts=8:ft=help:norl:

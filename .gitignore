@@ -1,0 +1,5 @@
+.DS_Store
+*.log
+doc/tags
+.mongo-envs.json
+!examples/.mongo-envs.json

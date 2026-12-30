@@ -1,0 +1,5 @@
+{
+  "local": "mongodb://localhost:27017/mydb",
+  "staging": "mongodb+srv://app:${op://Engineering/mongo-staging/password}@staging.example.mongodb.net/mydb",
+  "prod": "mongodb+srv://readonly:${op://Engineering/mongo-prod/password}@prod.example.mongodb.net/mydb"
+}
